@@ -1,0 +1,23 @@
+{
+  "name": "uday-portfolio-main",
+  "version": "2.0.0",
+  "description": "Uday Mahankali — Orange & white Tailwind CSS personal portfolio with left-to-right slide transitions.",
+  "main": "script.js",
+  "scripts": {
+    "dev": "tailwindcss -i ./src/input.css -o ./styles.css --watch",
+    "build": "tailwindcss -i ./src/input.css -o ./styles.css --minify"
+  },
+  "keywords": [
+    "portfolio",
+    "tailwindcss",
+    "ai-ml",
+    "web-development"
+  ],
+  "author": "Uday Mahankali",
+  "license": "ISC",
+  "type": "commonjs",
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}

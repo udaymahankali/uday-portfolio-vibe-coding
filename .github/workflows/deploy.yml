@@ -1,0 +1,38 @@
+name: Build and Validate Portfolio
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  build-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production Tailwind CSS
+        run: npm run build
+
+      - name: Verify required portfolio files and assets
+        run: |
+          test -f index.html
+          test -f styles.css
+          test -f script.js
+          test -f flowchart.html
+          test -f assets/profile.jpeg
+          test -f assets/resume.pdf
+          test "$(ls -1 assets/certificates/*.pdf | wc -l)" -eq 10
