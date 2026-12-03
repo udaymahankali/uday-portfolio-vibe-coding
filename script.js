@@ -85,6 +85,148 @@ const certificates = [
 const certificateGrid = document.getElementById("certgrid");
 const filterButtons = document.querySelectorAll("[data-cert-filter]");
 
+// Load the PDF renderer only when a certificate preview is needed.
+const pdfCdn = "https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/";
+let certificatePdfLibrary;
+function getCertificatePdfLibrary() {
+  if (!certificatePdfLibrary) {
+    certificatePdfLibrary = import(pdfCdn + "build/pdf.mjs").then((pdfjs) => {
+      pdfjs.GlobalWorkerOptions.workerSrc = pdfCdn + "build/pdf.worker.min.mjs";
+      return pdfjs;
+    }).catch((error) => {
+      certificatePdfLibrary = undefined;
+      throw error;
+    });
+  }
+  return certificatePdfLibrary;
+}
+
+const certificateThumbnails = new Map();
+async function renderCertificateImage(file, maxWidth) {
+  const pdfjs = await getCertificatePdfLibrary();
+  const task = pdfjs.getDocument({
+    url: new URL(file, document.baseURI).href,
+    isEvalSupported: false,
+    cMapUrl: pdfCdn + "cmaps/",
+    cMapPacked: true,
+    standardFontDataUrl: pdfCdn + "standard_fonts/"
+  });
+  try {
+    const pdf = await task.promise;
+    const page = await pdf.getPage(1);
+    const original = page.getViewport({ scale: 1 });
+    const scale = Math.min(maxWidth / original.width, maxWidth * 1.5 / original.height);
+    const viewport = page.getViewport({ scale });
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+    const preview = canvas.toDataURL("image/png");
+    canvas.width = canvas.height = 0;
+    return preview;
+  } finally {
+    await task.destroy().catch(() => {});
+  }
+}
+
+let previewQueue = Promise.resolve();
+function queueCertificateThumbnail(file) {
+  if (!certificateThumbnails.has(file)) {
+    const work = previewQueue.then(() => renderCertificateImage(file, 640));
+    previewQueue = work.catch(() => {});
+    certificateThumbnails.set(file, work);
+    work.catch(() => certificateThumbnails.delete(file));
+  }
+  return certificateThumbnails.get(file);
+}
+
+function loadCertificateThumbnail(button) {
+  if (button.dataset.previewStarted) return;
+  button.dataset.previewStarted = "true";
+  const image = button.querySelector("img");
+  const placeholder = button.querySelector("[data-preview-placeholder]");
+  queueCertificateThumbnail(button.dataset.certificateFile).then((src) => {
+    image.src = src;
+    image.hidden = false;
+    placeholder.hidden = true;
+  }).catch(() => {
+    placeholder.textContent = "Preview unavailable · Click to open PDF";
+  });
+}
+
+const certificateObserver = typeof IntersectionObserver === "function"
+  ? new IntersectionObserver((entries) => {
+      entries.forEach(({ target, isIntersecting }) => {
+        if (isIntersecting) {
+          certificateObserver.unobserve(target);
+          loadCertificateThumbnail(target);
+        }
+      });
+    }, { rootMargin: "100px 0px" })
+  : null;
+
+// Native dialog keeps the enlarged preview above the sliding-page interface.
+const certificateDialog = document.createElement("dialog");
+certificateDialog.className = "fixed inset-0 m-auto max-h-[92dvh] w-[94vw] max-w-5xl overflow-auto rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-2xl backdrop:bg-slate-950/75 sm:p-6";
+certificateDialog.setAttribute("aria-labelledby", "certificateDialogTitle");
+certificateDialog.innerHTML = `
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 id="certificateDialogTitle" class="font-editorial text-xl font-semibold"></h2>
+    <button type="button" data-certificate-close class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold hover:bg-accent-50 focus-visible:ring-2 focus-visible:ring-accent-600" aria-label="Close certificate preview">Close ✕</button>
+  </div>
+  <div class="mt-4 flex min-h-40 items-center justify-center rounded-xl bg-slate-50 p-2">
+    <p data-certificate-status role="status" class="text-sm text-slate-500">Loading certificate…</p>
+    <img data-certificate-enlarged hidden class="mx-auto max-h-[68dvh] max-w-full rounded-md object-contain" alt="">
+  </div>
+  <div class="mt-4 flex flex-wrap items-center justify-end gap-3">
+    <a data-certificate-original target="_blank" rel="noopener noreferrer" class="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-accent-50">Open full PDF ↗</a>
+    <a data-certificate-download download class="rounded-lg bg-accent-600 px-4 py-2 text-sm font-semibold text-white hover:bg-accent-700">Download ↓</a>
+  </div>`;
+document.body.appendChild(certificateDialog);
+let certificatePreviewVersion = 0;
+let certificatePreviewTrigger;
+certificateDialog.querySelector("[data-certificate-close]").addEventListener("click", () => certificateDialog.close());
+certificateDialog.addEventListener("click", (event) => {
+  if (event.target !== certificateDialog) return;
+  const rect = certificateDialog.getBoundingClientRect();
+  if (event.clientX < rect.left || event.clientX > rect.right ||
+      event.clientY < rect.top || event.clientY > rect.bottom) certificateDialog.close();
+});
+certificateDialog.addEventListener("close", () => {
+  certificatePreviewVersion++;
+  if (certificatePreviewTrigger?.isConnected) certificatePreviewTrigger.focus();
+});
+
+async function openCertificatePreview(name, file, trigger) {
+  if (typeof certificateDialog.showModal !== "function") {
+    window.open(file, "_blank", "noopener,noreferrer");
+    return;
+  }
+  const version = ++certificatePreviewVersion;
+  certificatePreviewTrigger = trigger;
+  const image = certificateDialog.querySelector("[data-certificate-enlarged]");
+  const status = certificateDialog.querySelector("[data-certificate-status]");
+  certificateDialog.querySelector("#certificateDialogTitle").textContent = name;
+  certificateDialog.querySelector("[data-certificate-original]").href = file;
+  certificateDialog.querySelector("[data-certificate-download]").href = file;
+  image.hidden = true;
+  image.removeAttribute("src");
+  image.alt = name + " — certificate preview";
+  status.hidden = false;
+  status.textContent = "Loading certificate…";
+  if (!certificateDialog.open) certificateDialog.showModal();
+  try {
+    const src = await renderCertificateImage(file, 1800);
+    if (!certificateDialog.open || version !== certificatePreviewVersion) return;
+    image.src = src;
+    image.hidden = false;
+    status.hidden = true;
+  } catch {
+    if (!certificateDialog.open || version !== certificatePreviewVersion) return;
+    status.textContent = "Preview unavailable. Use Open full PDF or Download below.";
+  }
+}
+
 function createCertificateCard({ name, organization, date, categoryLabel, file }) {
   const card = document.createElement("article");
   card.className =
@@ -116,24 +258,51 @@ function createCertificateCard({ name, organization, date, categoryLabel, file }
 
   top.append(badgeRow, title, time);
 
+  const preview = document.createElement("button");
+  preview.type = "button";
+  preview.className = "relative mb-4 flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2 transition hover:border-accent-300 focus-visible:ring-2 focus-visible:ring-accent-600";
+  preview.setAttribute("aria-label", "Enlarge " + name);
+  preview.dataset.certificateFile = file;
+  const image = document.createElement("img");
+  image.className = "h-full w-full object-contain";
+  image.hidden = true;
+  image.alt = name + " — certificate";
+  const placeholder = document.createElement("span");
+  placeholder.dataset.previewPlaceholder = "true";
+  placeholder.className = "px-3 text-center text-xs text-slate-500";
+  placeholder.textContent = "Loading certificate preview…";
+  const zoom = document.createElement("span");
+  zoom.className = "absolute bottom-2 right-2 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-lg font-semibold leading-none text-accent-700 shadow-sm";
+  zoom.textContent = "+";
+  zoom.setAttribute("aria-hidden", "true");
+  preview.append(image, placeholder, zoom);
+  preview.addEventListener("click", () => openCertificatePreview(name, file, preview));
+  if (certificateObserver) certificateObserver.observe(preview);
+  else loadCertificateThumbnail(preview);
+
   const linkWrap = document.createElement("div");
-  linkWrap.className = "mt-5 border-t border-slate-100 pt-3.5";
+  linkWrap.className = "mt-5 flex items-center justify-between gap-2 border-t border-slate-100 pt-3.5";
+  const enlarge = document.createElement("button");
+  enlarge.type = "button";
+  enlarge.className = "rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-accent-700 hover:bg-accent-50";
+  enlarge.textContent = "+ Enlarge";
+  enlarge.addEventListener("click", () => openCertificatePreview(name, file, enlarge));
 
   const link = document.createElement("a");
   link.href = file;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-  link.className =
-    "inline-flex items-center gap-1 text-xs font-semibold text-accent-600 transition hover:text-accent-700 hover:underline";
-  link.textContent = "View certificate ↗";
+  link.download = "";
+  link.className = "inline-flex items-center rounded-lg bg-accent-600 px-3 py-2 text-xs font-semibold text-white transition hover:bg-accent-700";
+  link.textContent = "Download ↓";
+  link.setAttribute("aria-label", "Download " + name + " PDF");
 
-  linkWrap.appendChild(link);
-  card.append(top, linkWrap);
+  linkWrap.append(enlarge, link);
+  card.append(preview, top, linkWrap);
   return card;
 }
 
 function renderCertificates(filterKey = "all") {
   if (!certificateGrid) return;
+  if (certificateObserver) certificateObserver.disconnect();
   certificateGrid.replaceChildren();
 
   const visibleCertificates =
@@ -344,6 +513,7 @@ if (nextButton) {
 }
 
 document.addEventListener("keydown", (event) => {
+  if (certificateDialog.open) return;
   const tag = document.activeElement?.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
