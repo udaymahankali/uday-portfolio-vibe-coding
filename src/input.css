@@ -76,6 +76,106 @@
   transition: transform 250ms ease;
 }
 
+/* Consistent, lightweight portfolio microinteractions. No layout shifts. */
+:where(.slide-panel article, .slide-panel figure, .slide-panel div.rounded-2xl.border,
+  #about div.rounded-xl.border, #contact a.rounded-2xl,
+  #skills span.rounded-lg.border, #projects span.rounded-md.border) {
+  transition: translate 260ms cubic-bezier(.22,1,.36,1), scale 260ms ease,
+    box-shadow 260ms ease, border-color 220ms ease, background-color 220ms ease,
+    color 220ms ease;
+}
+
+:where(a[href], button:not(:disabled), input:not([type="hidden"]), textarea) {
+  transition: color 200ms ease, background-color 200ms ease, border-color 200ms ease,
+    box-shadow 220ms ease, translate 220ms ease, scale 220ms ease, opacity 200ms ease;
+}
+
+:where(a[href], button:not(:disabled)) {
+  cursor: pointer;
+}
+
+:where(a[href], button, input, textarea):focus-visible {
+  outline: 2px solid var(--color-accent-600);
+  outline-offset: 3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .nav-link:hover::after,
+  .nav-link:focus-visible::after {
+    transform: scaleX(1);
+  }
+  .nav-link:hover {
+    color: var(--color-accent-600);
+  }
+
+  :is(.slide-panel article, .slide-panel figure, .slide-panel div.rounded-2xl.border,
+    #about div.rounded-xl.border):hover {
+    translate: 0 -4px;
+    border-color: var(--color-accent-300);
+    box-shadow: 0 13px 30px -12px rgb(154 52 18 / .20), 0 4px 12px -8px rgb(15 23 42 / .16);
+  }
+
+  #home figure img {
+    transition: scale 400ms cubic-bezier(.22,1,.36,1);
+  }
+  #home figure:hover img {
+    scale: 1.045;
+  }
+
+  :is(#skills span.rounded-lg.border, #projects span.rounded-md.border):hover {
+    translate: 0 -2px;
+    background-color: var(--color-accent-50);
+    border-color: var(--color-accent-300);
+    color: var(--color-accent-800);
+    box-shadow: 0 4px 10px -5px rgb(234 88 12 / .30);
+  }
+
+  :is(a.rounded-lg, a.rounded-xl, a.rounded-2xl, button.rounded-lg,
+    button.rounded-xl, button.rounded-full, #certgrid a.rounded-lg):hover:not(:disabled) {
+    translate: 0 -2px;
+    box-shadow: 0 5px 14px -5px rgb(154 52 18 / .25);
+  }
+
+  :is(a[href], button:not(:disabled)):active {
+    translate: 0 0;
+    scale: .98;
+  }
+
+  #certgrid button[data-certificate-file] img {
+    transition: scale 300ms ease;
+  }
+  #certgrid button[data-certificate-file]:hover img {
+    scale: 1.04;
+  }
+  #certgrid button[data-certificate-file]:hover {
+    border-color: var(--color-accent-400);
+  }
+
+  #contact :is(input:not([type="hidden"]):not([type="checkbox"]), textarea):hover {
+    border-color: var(--color-accent-400);
+    box-shadow: 0 0 0 3px rgb(234 88 12 / .07);
+  }
+
+  #contact a.rounded-2xl:hover {
+    border-color: var(--color-accent-400);
+    background-color: var(--color-accent-50);
+  }
+
+  footer a:hover {
+    color: var(--color-accent-700);
+  }
+}
+
+/* Keep motion-free feedback for visitors who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  :is(.slide-panel article, .slide-panel figure, .slide-panel div.rounded-2xl.border,
+    #about div.rounded-xl.border, #skills span, #projects span, a, button, img):hover,
+  :is(a, button):active {
+    translate: none !important;
+    scale: none !important;
+  }
+}
+
 /* Respect reduced motion across slide transitions and card hover states */
 @media (prefers-reduced-motion: reduce) {
   html {
