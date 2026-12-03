@@ -624,11 +624,10 @@
                 <div class="rounded-2xl border border-accent-200 bg-white p-6 shadow-sm">
                   <h3 class="font-editorial text-2xl font-semibold text-slate-900">Send me a message</h3>
                   <p class="mt-2 text-xs leading-relaxed text-slate-500">Have a question or opportunity? Send a message directly from here.</p>
-                  <form id="contactForm" action="https://formsubmit.co/udaymahankali10@gmail.com" method="POST" class="mt-5 space-y-4">
-                    <input type="hidden" name="_subject" value="New portfolio contact message">
-                    <input type="hidden" name="_template" value="table">
-                    <input type="hidden" name="_captcha" value="false">
-                    <input type="text" name="_honey" hidden tabindex="-1" autocomplete="off" aria-hidden="true">
+                  <form id="contactForm" action="https://api.web3forms.com/submit" method="POST" class="mt-5 space-y-4">
+                    <input type="hidden" name="access_key" value="0f730dfe-7ba1-4d7b-9ada-b9acbb02fec9">
+                    <input type="hidden" name="from_name" value="Portfolio Contact Form">
+                    <input type="checkbox" name="botcheck" hidden style="display: none;" tabindex="-1" autocomplete="off" aria-hidden="true">
                     <div>
                       <label for="contactName" class="text-sm font-semibold text-slate-700">Full name</label>
                       <input id="contactName" name="name" type="text" autocomplete="name" maxlength="100" required placeholder="Your name" class="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-200">
@@ -647,7 +646,7 @@
                     </div>
                     <button id="contactSubmit" type="submit" class="inline-flex w-full disabled:cursor-wait disabled:opacity-60 items-center justify-center rounded-xl bg-accent-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-accent-700 focus-visible:ring-2 focus-visible:ring-accent-600">Send message ↗</button>
                     <p id="contactStatus" role="status" aria-live="polite" hidden class="text-sm font-medium"></p>
-                    <p class="text-xs leading-relaxed text-slate-500">Your details are sent through FormSubmit for email delivery. Please do not include passwords or sensitive information.</p>
+                    <p class="text-xs leading-relaxed text-slate-500">Your details are sent through Web3Forms for email delivery. Please do not include passwords or sensitive information.</p>
                   </form>
                 </div>
                 <a href="https://linkedin.com/in/udaymahankali24" target="_blank" rel="noopener noreferrer"
@@ -738,19 +737,18 @@
         form.setAttribute("aria-busy", "true");
         showStatus("Sending your message...", "text-slate-600");
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 20000);
+        const timeout = setTimeout(() => controller.abort(), 25000);
         try {
-          // Use a simple URL-encoded request to avoid an extra CORS preflight.
-          const data = new URLSearchParams(new FormData(form));
-          const response = await fetch(form.action.replace("https://formsubmit.co/", "https://formsubmit.co/ajax/"), {
+          const data = Object.fromEntries(new FormData(form).entries());
+          const response = await fetch(form.action, {
             method: "POST",
-            headers: { "Accept": "application/json" },
-            body: data,
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify(data),
             signal: controller.signal
           });
           const result = await response.json();
           if (!response.ok || !(result.success === true || result.success === "true")) {
-            showStatus("Your message could not be confirmed. Please try again or use the email link.", "text-red-700");
+            showStatus(response.status === 429 ? "Too many requests. Please try again later or use the email link." : "Your message could not be confirmed. Please try again or use the email link.", "text-red-700");
             return;
           }
           form.reset();
