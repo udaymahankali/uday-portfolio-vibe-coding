@@ -738,13 +738,14 @@
         form.setAttribute("aria-busy", "true");
         showStatus("Sending your message...", "text-slate-600");
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 15000);
+        const timeout = setTimeout(() => controller.abort(), 20000);
         try {
-          const data = Object.fromEntries(new FormData(form).entries());
+          // Use a simple URL-encoded request to avoid an extra CORS preflight.
+          const data = new URLSearchParams(new FormData(form));
           const response = await fetch(form.action.replace("https://formsubmit.co/", "https://formsubmit.co/ajax/"), {
             method: "POST",
-            headers: { "Content-Type": "application/json", "Accept": "application/json" },
-            body: JSON.stringify(data),
+            headers: { "Accept": "application/json" },
+            body: data,
             signal: controller.signal
           });
           const result = await response.json();
@@ -756,7 +757,7 @@
           showStatus("Thank you! Your message has been submitted successfully.", "text-emerald-700");
         } catch (error) {
           showStatus(error.name === "AbortError"
-            ? "The service took too long to respond. Your message may already have been submitted; please check before retrying."
+            ? "The email service did not confirm your message. To avoid sending it twice, please use the email link if you need to follow up."
             : "Unable to confirm submission. Please check your connection or use the email link.", "text-red-700");
         } finally {
           clearTimeout(timeout);
