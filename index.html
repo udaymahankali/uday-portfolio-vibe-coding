@@ -627,6 +627,7 @@
                   <form id="contactForm" action="https://formsubmit.co/udaymahankali10@gmail.com" method="POST" class="mt-5 space-y-4">
                     <input type="hidden" name="_subject" value="New portfolio contact message">
                     <input type="hidden" name="_template" value="table">
+                    <input type="hidden" name="_captcha" value="false">
                     <input type="text" name="_honey" hidden tabindex="-1" autocomplete="off" aria-hidden="true">
                     <div>
                       <label for="contactName" class="text-sm font-semibold text-slate-700">Full name</label>
@@ -644,7 +645,8 @@
                       <label for="contactMessage" class="text-sm font-semibold text-slate-700">Message</label>
                       <textarea id="contactMessage" name="message" rows="4" maxlength="3000" required placeholder="Write your message here..." class="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 focus:border-accent-500 focus:outline-none focus:ring-2 focus:ring-accent-200"></textarea>
                     </div>
-                    <button type="submit" class="inline-flex w-full items-center justify-center rounded-xl bg-accent-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-accent-700 focus-visible:ring-2 focus-visible:ring-accent-600">Send message ↗</button>
+                    <button id="contactSubmit" type="submit" class="inline-flex w-full disabled:cursor-wait disabled:opacity-60 items-center justify-center rounded-xl bg-accent-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-accent-700 focus-visible:ring-2 focus-visible:ring-accent-600">Send message ↗</button>
+                    <p id="contactStatus" role="status" aria-live="polite" hidden class="text-sm font-medium"></p>
                     <p class="text-xs leading-relaxed text-slate-500">Your details are sent through FormSubmit for email delivery. Please do not include passwords or sensitive information.</p>
                   </form>
                 </div>
@@ -715,6 +717,57 @@
   </footer>
 
   <script src="script.js"></script>
+  <script>
+    (() => {
+      const form = document.getElementById("contactForm");
+      const button = document.getElementById("contactSubmit");
+      const status = document.getElementById("contactStatus");
+      if (!form || !button || !status || !window.fetch || !window.AbortController) return;
+      const showStatus = (message, color) => {
+        status.hidden = false;
+        status.className = "text-sm font-medium " + color;
+        status.textContent = message;
+      };
+      let sending = false;
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (sending) return;
+        sending = true;
+        button.disabled = true;
+        button.textContent = "Sending...";
+        form.setAttribute("aria-busy", "true");
+        showStatus("Sending your message...", "text-slate-600");
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 15000);
+        try {
+          const data = Object.fromEntries(new FormData(form).entries());
+          const response = await fetch(form.action.replace("https://formsubmit.co/", "https://formsubmit.co/ajax/"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify(data),
+            signal: controller.signal
+          });
+          const result = await response.json();
+          if (!response.ok || !(result.success === true || result.success === "true")) {
+            showStatus("Your message could not be confirmed. Please try again or use the email link.", "text-red-700");
+            return;
+          }
+          form.reset();
+          showStatus("Thank you! Your message has been submitted successfully.", "text-emerald-700");
+        } catch (error) {
+          showStatus(error.name === "AbortError"
+            ? "The service took too long to respond. Your message may already have been submitted; please check before retrying."
+            : "Unable to confirm submission. Please check your connection or use the email link.", "text-red-700");
+        } finally {
+          clearTimeout(timeout);
+          sending = false;
+          button.disabled = false;
+          button.textContent = "Send message ↗";
+          form.removeAttribute("aria-busy");
+        }
+      });
+    })();
+  </script>
 </body>
 
 </html>
